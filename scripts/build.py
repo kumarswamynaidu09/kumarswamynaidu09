@@ -1,6 +1,7 @@
 """Generate every SVG in assets/ from data/profile.json. Standard library only, deterministic output."""
 import datetime as dt, json, math, random, textwrap
 from art import *
+from backdrop import ROWS, slice_
 from scenes import hero, footer
 
 DATA = json.loads((ROOT / "data/profile.json").read_text(encoding="utf-8"))
@@ -66,6 +67,11 @@ def steps(flags):
     ks = [0] + [i for i in range(1, len(flags)) if flags[i] != flags[i-1]]
     return anim("opacity", [str(int(flags[i])) for i in ks], [i*STEP for i in ks], True)
 
+def framed(section, w, h, body):
+    """Place a 1040-wide panel on its backdrop slice with a thin ivory frame."""
+    k = 984/w; y = (ROWS[section][1]-h*k)/2
+    return f'{slice_(section)}<g transform="translate(28 {y:.1f}) scale({k:.4f})">{body}<rect x="1" y="1" width="{w-2}" height="{h-2}" rx="14" fill="none" stroke="{IVORY}" stroke-width="1.6" opacity=".8"/></g>'
+
 def contribution_verse(name, moving=True):
     W, H = 1040, 336; S, webs = choreography(); cyc = S + [S[-1]]; weeks = DATA["weeks"]; T = len(S)
     poses = ["swing", "kick", "tuck", "fall", "hang"]
@@ -94,7 +100,7 @@ def contribution_verse(name, moving=True):
     if not moving:
         s = S[round(4.1/STEP)]; hx, hy = hand(s)
         o += f'<path d="M{f(hx)} {f(hy)}L640 {AY}" stroke="#fff" stroke-width="1.8"/><g transform="translate({f(s[0])} {f(s[1])}) rotate({f(s[2])}) scale({SC})">{loop("swing", 3)}</g></g>'
-        return save(name, W, H, o, label)
+        return save(name, W, ROWS["verse"][1], framed("verse", W, H, o), label)
     # cells light up as Loop passes
     for x, y, l in grid:
         q = [math.hypot(s[0]-x-CELL/2, s[1]-y-CELL/2) for s in S]; hits = []
@@ -141,7 +147,7 @@ def contribution_verse(name, moving=True):
         for p in poses:
             on = [s[3] == p and s[4] == face for s in S]
             if any(on): o += f'<g opacity="{int(on[0])}"><use href="#{p}" transform="scale({SC*face} {SC})"/>{steps(on)}</g>'
-    save(name, W, H, o + "</g></g></g>", label + ", with Loop swinging across the calendar and revealing a red spider")
+    save(name, W, ROWS["verse"][1], framed("verse", W, H, o + "</g></g></g>"), label + ", with Loop swinging across the calendar and revealing a red spider")
 
 # ------------------------------------------------------------------ cards, stats, tags
 VIOLET = "#A24BFF"
@@ -163,7 +169,9 @@ def cards():
         o += text(26, 40, title, 22, "#fff", 800) + "".join(text(26, 68+k*21, l, 14.5, "#E4D8E6", 500, "start", halo) for k, l in enumerate(lines))
         bits = [f"{p[k]} {n}{'s' * (p[k] != 1)}" for k, n in (("stars", "star"), ("forks", "fork")) if p[k]] + ["updated " + dt.date.fromisoformat(p["pushed"]).strftime("%b %Y")]
         o += f'<circle cx="32" cy="146" r="6" fill="{LANG.get(p["language"], IVORY)}"/>' + text(45, 151, "  ·  ".join([p["language"]] + bits), 14, IVORY, 500, "start", halo)
-        save(f"projects/{title.lower()}.svg", W, H, o, f"{title}: {p['description']}")
+        row = f"cards{i//2+1}"; k = 1.16; x = 520*(i % 2)
+        o = slice_(row, x, 520) + f'<g transform="translate({28 if i % 2 == 0 else 520-28-W*k:.0f} 3) scale({k})">{o}</g>'
+        save(f"projects/{title.lower()}.svg", 520, ROWS[row][1], o, f"{title}: {p['description']}")
 
 def stats():
     W, H = 1040, 190; days = [d for w in DATA["weeks"] for d in w]; best = run = 0
@@ -178,19 +186,33 @@ def stats():
         w = (W-68)*n/tot; c = LANG.get(l, IVORY); s = f"{l} {n} repo{'s' * (n != 1)}"
         o += f'<path d="M{f(x+5)} 124H{f(x+w+1)}L{f(x+w-4)} 138H{f(x)}Z" fill="{c}"/><circle cx="{lx+6}" cy="163" r="6" fill="{c}"/>' + text(lx+19, 168, s, 15.5, IVORY)
         x += w; lx += round(50+len(s)*8.2)
-    save("stats.svg", W, H, o, ", ".join(f"{n} {l}" for n, l, _ in items) + ". Languages: " + ", ".join(f"{l} {n}" for l, n in DATA["languages"]))
+    save("stats.svg", W, ROWS["stats"][1], framed("stats", W, H, o), ", ".join(f"{n} {l}" for n, l, _ in items) + ". Languages: " + ", ".join(f"{l} {n}" for l, n in DATA["languages"]))
 
-def tags():
+def intro():
+    W, H = 1040, ROWS["intro"][1]; o = slice_("intro"); made = []
     for i, (s, c) in enumerate((("DEVELOPER", RED), ("AI BUILDER", CYAN), ("DATA SCIENCE", VIOLET), ("OPEN SOURCE", MAG))):
-        d, w = letter(s, 19, .17, 50+i); W = round(w)+46
-        save(f"tag-{s.lower().replace(' ', '-')}.svg", W, 44, f'<path d="M13 6H{W-1}L{W-9} 42H5Z" fill="{c}"/><path d="M9 2H{W-5}L{W-13} 38H1Z" fill="{INK}" stroke="{c}" stroke-width="2"/>'
-             f'<path transform="translate(21 11)" d="{d}" fill="{IVORY}"/>', s.title().replace("Ai", "AI"))
-    d, w = letter("FEATURED PROJECTS", 34, .15, 12); W, H = 520, 84
-    save("heading-projects.svg", W, H, f'<path d="M4 8H{W-4}L{W-22} 76H0Z" fill="{INK}"/><g transform="translate(52 42)">{emblem(2.6)}</g><g transform="translate(98 22) scale({400/w:.3f})">{misprint(d, IVORY, 1.3)}</g>'
-         f'<path d="{brush([(100,66),(260,64),(440,61)], 5, random.Random(8), .3)}" fill="{RED}"/>', "Featured projects")
+        d, w = letter(s, 19, .17, 50+i); made.append((d, round(w)+46, c))
+    x = (W-sum(w+10 for _, w, _ in made)+10)/2
+    for d, w, c in made:
+        o += (f'<g transform="translate({f(x)} 6)"><path d="M13 6H{w-1}L{w-9} 42H5Z" fill="{c}"/><path d="M9 2H{w-5}L{w-13} 38H1Z" fill="{INK}" stroke="{c}" stroke-width="2"/>'
+              f'<path transform="translate(21 11)" d="{d}" fill="{IVORY}"/></g>'); x += w+10
+    halo = f'paint-order="stroke" stroke="{INK}" stroke-width="5" stroke-linejoin="round"'
+    o += text(W/2, 87, "Computer Science and Data Science student.", 21, "#FFF6EA", 700, "middle", halo)
+    o += text(W/2, 120, "I build products with AI, software development and creativity. Open to collaboration and open source.", 17, IVORY, 500, "middle", halo)
+    save("intro.svg", W, H, o, "Developer, AI builder, data science, open source. Computer Science and Data Science student building products with AI, software development and creativity. Open to collaboration and open source.")
+    # two link tiles that meet in the middle of the page
+    H = ROWS["links"][1]; halo += ' text-decoration="underline"'
+    save("link-portfolio.svg", 520, H, slice_("links", 0, 520) + f'<path d="M500 39L508 15" stroke="{IVORY}" stroke-width="2"/>' + text(488, 34, "Portfolio", 21, "#6FE3FF", 600, "end", halo), "Portfolio")
+    save("link-repositories.svg", 520, H, slice_("links", 520, 520) + text(2, 34, "All repositories", 21, "#6FE3FF", 600, "start", halo), "All repositories")
+
+def heading():
+    d, w = letter("FEATURED PROJECTS", 34, .15, 12)
+    o = (f'<g transform="translate(270 34)"><path d="M16 0H500L478 74H0Z" fill="{INK}" stroke="{RED}" stroke-width="2.5"/><g transform="translate(56 37)">{emblem(2.7)}</g>'
+         f'<g transform="translate(100 17) scale({370/w:.3f})">{misprint(d, IVORY, 1.3)}</g><path d="{brush([(104,60),(250,58),(430,55)], 5, random.Random(8), .3)}" fill="{RED}"/></g>')
+    save("heading-projects.svg", 1040, ROWS["heading"][1], slice_("heading") + o, "Featured projects")
 
 if __name__ == "__main__":
-    hero(); footer(); cards(); stats(); tags()
+    hero(); footer(); cards(); stats(); intro(); heading()
     contribution_verse("contribution-verse.svg"); contribution_verse("contribution-verse-static.svg", False)
     save("loop-sprite.svg", 600, 130, "".join(f'<g transform="translate({65+i*118} 62)">{loop(p, 2.4, True)}</g>' for i, p in enumerate(POSES)), "Loop sprite poses")
     save("spider-emblem.svg", 120, 80, f'<g transform="translate(60 40)">{emblem(4.8)}</g>', "Spider emblem")
