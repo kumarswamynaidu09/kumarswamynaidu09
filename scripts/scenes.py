@@ -1,6 +1,7 @@
 """The two illustrated banners: hero and footer."""
 import math, random
 from art import *
+from backdrop import ROWS, slice_
 
 GLITCH = ("@keyframes a{0%,91%,97%,100%{transform:none}92%{transform:translate(-9px,2px)}94%{transform:translate(6px,-2px)}95.5%{transform:translate(-4px,0)}}"
           "@keyframes b{0%,91%,97%,100%{transform:none}92.5%{transform:translate(8px,-1px)}94.5%{transform:translate(-7px,2px)}}"
@@ -19,7 +20,7 @@ def hero():
     far = lambda x, y: math.hypot((x-cx)/1.5, y-cy)
     o = (f'<defs><clipPath id="p"><path d="M0 0H{W}V{B}H0Z"/></clipPath><clipPath id="r"><path d="M716 0H{W}V{B}H590Z"/></clipPath>'
          '<pattern id="sh" width="2.2" height="2.2" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><circle cx="1.1" cy="1.1" r=".62" fill="#6B2F6E"/></pattern></defs>')
-    o += f'<path d="M0 0H{W}V{B}H0Z" fill="{INK}"/><g transform="translate(0 {B-6})">{dots_edge(W, H-B+6)}</g><g clip-path="url(#p)">'
+    o += f'<path d="M0 0H{W}V{B}H0Z" fill="{INK}"/><g clip-path="url(#p)">'
     # left: purple night with a magenta slash
     o += f'<path d="M0 0H230L64 {B}H0Z" fill="{PURPLE}"/><path d="M150 0H196L30 {B}H-16Z" fill="{MAG}" opacity=".8"/>'
     o += halftone(0, 0, 330, B, 12, lambda x, y: .95-(x+y*.4)/300, RED, .75)
@@ -67,7 +68,10 @@ def hero():
     # credit box
     o += (f'<g transform="translate(70 34)"><path d="M6 6H290V42H6Z" fill="{RED}"/><path d="M0 0H284V36H0Z" fill="{IVORY}" stroke="{INK}" stroke-width="2"/>'
           + text(142, 25, "BANDI KUMAR SWAMY", 19, INK, 800, "middle", 'letter-spacing="2.5"') + "</g></g>")
-    save("hero.svg", W, H, o, "Swing through the codebase. Comic-book banner of Loop, a hooded courier-coder, swinging past a city skyline.", GLITCH)
+    k = 984/W; y = 62 + B*k
+    strip = halftone(28, int(y), 1012, int(y)+42, 8, lambda a, b: .95-(b-y)/46, IVORY, 1, 0)
+    o = (f'{slice_("hero")}<path d="M28 {y:.0f}H1012V{y+42:.0f}H28Z" fill="{INK}" opacity=".7"/>{strip}<g transform="translate(28 62) scale({k:.4f})">{o}<path d="M0 0H{W}V{B}H0Z" fill="none" stroke="{IVORY}" stroke-width="1.6" opacity=".7"/></g>')
+    save("hero.svg", 1040, ROWS["hero"][1], o, "Swing through the codebase. Comic-book banner of Loop, a hooded courier-coder, swinging past a city skyline.", GLITCH)
 
 def footer():
     W, H = 1280, 400; rng = random.Random(4); T = 46; mx, my, R = 640, 218, 128
@@ -101,4 +105,5 @@ def footer():
     d, _ = letter("JUST A KID", 36, .13, 5); d2, _ = letter("WHO CODES...", 36, .13, 9)
     o += (f'<g transform="translate(934 112) rotate(-5)"><path d="{d}" fill="{IVORY}"/><path transform="translate(34 54)" d="{d2}" fill="{IVORY}"/>'
           f'<path d="{brush([(70,108),(170,104),(270,98)], 6, rng, .3)}" fill="{RED}"/></g>')
-    save("footer.svg", W, H, o, "Just a kid who codes... Loop sits on a rooftop ledge with a laptop, looking out over the city at night.", GLITCH)
+    o = f'{slice_("footer")}<g transform="scale({1040/W})">{o}</g>'
+    save("footer.svg", 1040, ROWS["footer"][1], o, "Just a kid who codes... Loop sits on a rooftop ledge with a laptop, looking out over the city at night.", GLITCH)
